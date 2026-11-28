@@ -53,3 +53,10 @@ mean; p = 2 × min(share of draws ≥ 0, share ≤ 0). **Pass: mean < 0 and p < 
 
 If the run crashes before printing anything, the code may be fixed and run again, with the fix committed and
 noted here.
+
+## Addendum (before the run), code at `12658e6`
+- **Label for stocks that stopped trading:** the window is the stock's own next 252 trading days, as in the
+  sample's event rule. If the stock stopped trading (its data ends more than 30 days before 26 Nov 2025), the
+  month is scored on the closes it had; otherwise a month is scored only when 252 trading days follow.
+  Without this, suspended or delisted collapses would silently drop out.
+- **Weighted version (beside):** the weight multiplies both the fit and the scored loss.
