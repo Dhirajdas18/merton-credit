@@ -7,7 +7,8 @@ from mdd.site import build_html
 
 
 def main() -> None:
-    d = {"model": json.loads(Path("docs/data/model.json").read_text())}
+    d = {"model": json.loads(Path("docs/data/model.json").read_text()),
+         "test": json.loads(Path("docs/data/test.json").read_text())}
     out = Path("site/index.html")
     out.parent.mkdir(exist_ok=True)
     out.write_text(build_html(d), encoding="utf-8")

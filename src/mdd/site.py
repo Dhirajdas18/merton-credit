@@ -23,7 +23,30 @@ REPO = "https://github.com/Dhirajdas18/merton-credit"
 def lab_section(d: dict) -> str:
     m = d["model"]
     lab = LAB.replace("$mcz", f"{m['mc_max_z']:.1f}")
-    return lab
+    return lab + test_html(d["test"]) if "test" in d else lab
+
+
+def test_html(t: dict) -> str:
+    """The pre-registered test and its versions beside it."""
+    rows = []
+    for k, name in (("main", "Merton distance to default (the test)"), ("naive", "Naive distance"),
+                    ("excl_tags", "Without the COVID and Adani firms"),
+                    ("weighted", "Weighted to the whole universe")):
+        r = t[k]
+        rows.append(f"<tr><th scope=\"row\">{name}</th><td>{r['loss_base']:.4f}</td>"
+                    f"<td>{r['loss_dd']:.4f}</td><td>{r['p']:.3f}</td></tr>")
+    m = t["main"]
+    return f"""
+<h3 id="test">Did distance to default warn earlier than prices?</h3>
+<p class="note">How to read it: a model using only price signals (volatility, drawdown, momentum,
+size) against the same model plus distance to default, each company judged by a model fitted on the
+other companies ({m['rows']:,} company-months, {m['events']} of them followed by a fall of 75% or
+more within a year). Lower forecast loss is better. The rule set in advance: better, with p below
+0.05. Result: {"passed" if m["pass"] else "not passed"}.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Test results">
+<table class="data"><thead><tr><th scope="col">Version</th><th scope="col">Loss, prices only</th>
+<th scope="col">Loss, with distance</th><th scope="col">p</th></tr></thead>
+<tbody>{"".join(rows)}</tbody></table></div>"""
 
 
 def method_section(_: dict) -> str:

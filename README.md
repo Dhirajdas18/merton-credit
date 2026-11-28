@@ -14,7 +14,7 @@ company's share value, share volatility and debt and get its distance to default
 
 - [x] The Merton model and the naive distance to default from scratch, checked on made-up companies
 - [x] The sample, debt from annual reports, and the pre-registered test
-- [ ] The once-only test: does distance to default add warning beyond price signals?
+- [x] The once-only test: does distance to default add warning beyond price signals?
 - [ ] Lead time and false alarms
 - [ ] Merton against the naive version; lenders; COVID and Adani cases
 - [ ] A crash filter on a momentum book
@@ -66,11 +66,33 @@ SEBI deadline for annual results) and is used for at most 18 months.
   scheme, the pass rule) is in [`runs/preregistration.md`](runs/preregistration.md), pushed before distance
   to default was computed for any real company.
 
+### 3. Distance to default adds nothing beyond price signals
+
+<a href="docs/img/test.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/test.png"><img src="docs/img/test.gif" alt="How well each signal alone ranks months followed by a collapse: share volatility 0.692, Merton distance to default 0.673, naive distance 0.657, drawdown 0.650, smaller market value 0.580, weak momentum 0.514" width="720"></picture></a>
+
+Run once, exactly as pre-registered ([`runs/preregistration.md`](runs/preregistration.md), result in
+[`runs/test.json`](runs/test.json)). At each month-end a company was in the universe, distance to default comes
+from its market value, its shares' volatility over the past 252 days and its point-in-time borrowings (6.5%
+rate, one-year horizon; debt below 1% of market value is set to 1%, so the model is defined). A logistic model
+of price signals only (volatility, drawdown from the 1-year high, 12-1 momentum, size) is compared with the
+same model plus distance to default, each company's months forecast by a model fitted on the other companies;
+the label is a fall of 75% or more within the next 252 trading days.
+
+- **The test fails.** Forecast loss goes from 0.1919 with prices only to 0.1929 with distance to default
+  added (p 0.784; company-clustered bootstrap), over 3,372 company-months from 65 companies, 165 of them
+  followed by a collapse.
+- **Every version agrees.** The naive distance (+0.0007, p 0.845), leaving out the COVID-window and Adani
+  firms (+0.0010, p 0.940) and weighting to the whole universe (+0.0006, p 0.822) all fail too.
+- **Alone, it ranks risk, but no better than volatility.** Its AUC is 0.673 against 0.692 for share
+  volatility and 0.650 for drawdown, and adding it to the price signals changes nothing.
+- **Many companies have almost no debt.** In 918 of the 3,652 company-months, borrowings were below 1% of
+  market value, so distance to default there measures share volatility alone.
+
 ## Quick start
 
 ```bash
 uv sync
-MDD_LAKE_DIR=/path/to/lake uv run mdd report sample   # topics: model, sample
+MDD_LAKE_DIR=/path/to/lake uv run mdd report sample   # topics: model, sample, testview
 uv run python scripts/build_site.py  # site/index.html from docs/data
 uv run pytest
 ```
@@ -85,6 +107,8 @@ Python.
   default, the naive distance, a Monte Carlo check.
 - `src/mdd/data.py`: the lake reader, filtered at read time to 26 Nov 2025.
 - `src/mdd/sample.py`: the rule-based events, the financials list, the seeded control draw.
+- `src/mdd/panel.py`, `logit.py`: the test's monthly rows, labels and signals; logistic regression,
+  leave-one-company-out, company bootstrap, AUC.
 - `src/mdd/inputs.py`: point-in-time debt and shares (60-day lag, 18-month carry), split-safe market value.
 - `src/mdd/reports.py`, `plots.py`, `site.py`: report numbers and charts, chart style, the lab page.
 - Conventions: one-year horizon, 6.5% rate, volatility annualised by calendar time.

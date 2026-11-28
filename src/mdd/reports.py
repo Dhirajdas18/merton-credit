@@ -271,4 +271,29 @@ def report_test(out_dir: Path) -> dict:
     return out
 
 
-REPORTS = {"model": report_model, "sample": report_sample, "test": report_test}
+def report_testview(out_dir: Path) -> dict:
+    """Chart and lab data of the test, read from runs/test.json (never reruns it)."""
+    t = json.loads((RUNS / "test.json").read_text())
+    names = {"vol": "Share volatility", "dd_merton": "Merton distance to default",
+             "dd_naive": "Naive distance to default", "dd": "Drawdown from the 1-year high",
+             "log_e": "Smaller market value", "mom": "Weak 12-1 momentum"}
+    order = sorted(names, key=lambda k: t["auc"][k])
+    fig, ax = plt.subplots(figsize=(10, 4.4))
+    colors = [plots.SERIES[1] if k.startswith("dd_") else plots.SERIES[0] for k in order]
+    ax.barh([names[k] for k in order], [t["auc"][k] for k in order], color=colors, height=0.6)
+    ax.axvline(0.5, color=plots.MUTED, lw=1)
+    ax.set_xlim(0.45, 0.75)
+    ax.set_xlabel("Chance a collapse month ranks riskier than a normal month (AUC)")
+    ax.set_title("How well each signal alone ranks collapse months", loc="left")
+    ax.grid(axis="y", visible=False)
+    for i, k in enumerate(order):
+        ax.text(t["auc"][k] + 0.003, i, f"{t['auc'][k]:.3f}", va="center", fontsize=10)
+    fig.subplots_adjust(left=0.3)
+    plots.save(fig, out_dir, "test")
+    DATA.mkdir(parents=True, exist_ok=True)
+    (DATA / "test.json").write_text(json.dumps(t, indent=1))
+    return {k: f"{v:.3f}" for k, v in t["auc"].items()}
+
+
+REPORTS = {"model": report_model, "sample": report_sample, "test": report_test,
+           "testview": report_testview}
