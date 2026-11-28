@@ -195,4 +195,80 @@ def sample_chart(out_dir: Path, ne: pd.DataFrame, me: pd.DataFrame, fund: pd.Dat
             "lowest yearly coverage": f"{min(cov.values()):.1%}"}
 
 
-REPORTS = {"model": report_model, "sample": report_sample}
+RUNS = Path("runs")
+PANEL = Path("data/derived/dd_panel.parquet")  # local: the test's rows, reused by later topics
+BASE = ["vol", "dd", "mom", "log_e"]
+
+
+def _test_once(df: pd.DataFrame, dd_col: str, weight: str | None = None) -> dict:
+    from mdd.logit import cluster_bootstrap, loco_predict, log_loss
+
+    d = df.dropna(subset=BASE + [dd_col]).copy()
+    d["p_base"] = loco_predict(d, "y", BASE, "symbol", weight)
+    d["p_dd"] = loco_predict(d, "y", BASE + [dd_col], "symbol", weight)
+    d["diff"] = log_loss(d["y"], d["p_dd"]) - log_loss(d["y"], d["p_base"])
+    mean, p = cluster_bootstrap(d, "diff", "symbol", n=10_000, seed=20261128, w=weight)
+    w = np.ones(len(d)) if weight is None else d[weight].to_numpy()
+    base = float(np.average(log_loss(d["y"], d["p_base"]), weights=w))
+    return {"rows": len(d), "companies": int(d["symbol"].nunique()), "events": int(d["y"].sum()),
+            "loss_base": base, "loss_dd": base + mean, "mean_diff": mean, "p": p,
+            "pass": bool(mean < 0 and p < 0.05)}
+
+
+def report_test(out_dir: Path) -> dict:
+    """The pre-registered test, run once: does distance to default lower out-of-sample log loss
+    beyond price signals? Writes runs/test.json and refuses to run again."""
+    from mdd.data import LAST_DAY
+    from mdd.logit import auc
+    from mdd.panel import build
+
+    path = RUNS / "test.json"
+    if path.exists():
+        raise SystemExit(f"{path} exists: the test runs once only")
+    p, ev, ne, controls, fund = sample_frame()
+    syms = list(ne["symbol"]) + controls
+    df = build(p, fund, syms, LAST_DAY)
+    PANEL.parent.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(PANEL)
+    sc = df[df["scored"]].copy()
+    tags = set(ne.loc[(ne["first_day"] >= "2019-03-01") & (ne["first_day"] <= "2020-03-31"),
+                      "symbol"]) | {"ADANIENSOL", "ADANIGREEN", "ATGL"}
+    from mdd.sample import FINANCIALS, first_year
+
+    fy = first_year(p)
+    n_pool = int((~fy.index.isin(set(ev["symbol"]) | FINANCIALS)).sum())
+    sc["w"] = np.where(sc["symbol"].isin(controls), n_pool / len(controls), 1.0)
+    res = {"rows_built": len(df), "scored": int(sc["dd_merton"].notna().sum()),
+           "floored": int(df["floored"].sum()), "solve_failed": int(df["solve_failed"].sum()),
+           "main": _test_once(sc, "dd_merton"),
+           "naive": _test_once(sc, "dd_naive"),
+           "excl_tags": _test_once(sc[~sc["symbol"].isin(tags)], "dd_merton"),
+           "weighted": _test_once(sc, "dd_merton", "w"), "pool": n_pool}
+    a = sc.dropna(subset=BASE + ["dd_merton"])
+    res["auc"] = {"dd_merton": auc(a["y"], -a["dd_merton"]),
+                  "dd_naive": auc(a["y"], -a["dd_naive"]),
+                  "vol": auc(a["y"], a["vol"]), "dd": auc(a["y"], -a["dd"]),
+                  "mom": auc(a["y"], -a["mom"]), "log_e": auc(a["y"], -a["log_e"])}
+    RUNS.mkdir(exist_ok=True)
+    path.write_text(json.dumps(res, indent=1))
+    m = res["main"]
+    out = {"company-months built; scored with every input":
+               f"{res['rows_built']:,}; {res['scored']:,}",
+           "debt floored at 1% of market value; solver failures":
+               f"{res['floored']:,}; {res['solve_failed']}",
+           "main test rows, companies, event months":
+               f"{m['rows']:,}, {m['companies']}, {m['events']}",
+           "log loss, price signals → + Merton DD": (
+               f"{m['loss_base']:.4f} → {m['loss_dd']:.4f} ({m['mean_diff']:+.4f}), "
+               f"p {m['p']:.3f}"),
+           "PASS (pre-registered rule)": "yes" if m["pass"] else "no"}
+    for k, name in (("naive", "naive DD"), ("excl_tags", "excluding covid/Adani firms"),
+                    ("weighted", "weighted to the universe")):
+        r = res[k]
+        out[f"  beside - {name}: change, p"] = f"{r['mean_diff']:+.4f}, {r['p']:.3f}"
+    out["AUC alone: Merton DD / naive DD / volatility / drawdown / momentum / size"] = " / ".join(
+        f"{res['auc'][k]:.3f}" for k in ("dd_merton", "dd_naive", "vol", "dd", "mom", "log_e"))
+    return out
+
+
+REPORTS = {"model": report_model, "sample": report_sample, "test": report_test}
