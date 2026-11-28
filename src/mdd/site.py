@@ -23,7 +23,25 @@ REPO = "https://github.com/Dhirajdas18/merton-credit"
 def lab_section(d: dict) -> str:
     m = d["model"]
     lab = LAB.replace("$mcz", f"{m['mc_max_z']:.1f}")
-    return lab + test_html(d["test"]) + lead_html(d["lead"])
+    return lab + test_html(d["test"]) + lead_html(d["lead"]) + variants_html(d["variants"])
+
+
+def variants_html(v: dict) -> str:
+    """Distance to default against volatility by kind of collapse."""
+    rows = "".join(
+        f"<tr><th scope=\"row\">{k}</th><td>{g['events']}</td><td>{g['dd']:.3f}</td>"
+        f"<td>{g['vol']:.3f}</td></tr>" for k, g in v["groups"].items())
+    return f"""
+<h3 id="kinds">By kind of collapse</h3>
+<p class="note">How to read it: how well each signal alone separates the months before a
+collapse from the healthy companies’ months (0.5 is a coin flip, 1 is perfect), for collapses that
+ran into the March 2020 crash, the three Adani companies in 2022, and the rest. The groups are
+small, so the differences are not tested. The Merton and simple (naive) versions of distance to
+default rank companies almost identically (rank correlation {v['spearman']:.2f}).</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="By kind of collapse">
+<table class="data"><thead><tr><th scope="col">Collapses</th><th scope="col">Collapse months</th>
+<th scope="col">Distance to default</th><th scope="col">Share volatility</th></tr></thead>
+<tbody>{rows}</tbody></table></div>"""
 
 
 def lead_html(r: dict) -> str:

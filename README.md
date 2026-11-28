@@ -16,7 +16,7 @@ company's share value, share volatility and debt and get its distance to default
 - [x] The sample, debt from annual reports, and the pre-registered test
 - [x] The once-only test: does distance to default add warning beyond price signals?
 - [x] Lead time and false alarms
-- [ ] Merton against the naive version; lenders; COVID and Adani cases
+- [x] Merton against the naive version; lenders; COVID and Adani cases
 - [ ] A crash filter on a momentum book
 - [ ] What to use
 
@@ -107,11 +107,28 @@ control companies.
   control months are false alarms (added after seeing that 1.5 never fires): distance to default warned of
   8 of 19 collapses, volatility 10 and drawdown 10, with median leads of 11.5, 11.4 and 8.3 months.
 
+### 5. Merton and the simple version agree; by kind of collapse neither distance nor volatility wins everywhere
+
+<a href="docs/img/variants.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/variants.png"><img src="docs/img/variants.gif" alt="AUC of distance to default and share volatility against the control companies for three kinds of collapse: other collapses 0.750 and 0.764, COVID-window 0.602 and 0.523, Adani 2022 0.716 and 0.881" width="720"></picture></a>
+
+From the test's monthly rows. Differences in AUC come with 95% ranges from resampling whole companies.
+
+- **The full model and the shortcut rank companies the same way.** Merton and naive distance to default have
+  a rank correlation of 0.940; Merton's AUC is 0.016 higher, with a range of −0.028 to +0.058.
+- **Against volatility, no difference.** Merton's AUC minus volatility's is −0.020, range −0.133 to +0.072.
+- **By kind of collapse it varies, on few months.** Other collapses (119 collapse months): distance 0.750,
+  volatility 0.764. Falls that ran into the March 2020 crash (22): 0.602 and 0.523. The Adani companies in
+  2022 (24): 0.716 and 0.881. These groups are small and the differences are not tested.
+- **Lenders are left out by design.** 15 of the 48 collapses were banks or lenders (Allahabad Bank, DCB Bank,
+  Dhani, DHFL, Edelweiss, Indian Bank, IndusInd Bank, Piramal, PNB Housing, RBL Bank, Reliance Capital, Repco
+  Home, Sammaan Capital, Srei, Yes Bank). Their debt is mostly deposits and funding they lend on, so the
+  Merton default point means something different; no debt figures were collected for them.
+
 ## Quick start
 
 ```bash
 uv sync
-MDD_LAKE_DIR=/path/to/lake uv run mdd report sample   # topics: model, sample, testview, lead
+MDD_LAKE_DIR=/path/to/lake uv run mdd report sample   # topics: model, sample, testview, lead, variants
 uv run python scripts/build_site.py  # site/index.html from docs/data
 uv run pytest
 ```

@@ -389,5 +389,79 @@ def report_lead(out_dir: Path) -> dict:
     return out
 
 
+def _auc_diff(d: pd.DataFrame, a: str, b: str, n: int = 2000, seed: int = 20261128) -> tuple:
+    """AUC(a) − AUC(b) (scores oriented: higher = riskier) and a company-bootstrap 95% range."""
+    from mdd.logit import auc
+
+    base = auc(d["y"], d[a]) - auc(d["y"], d[b])
+    rng = np.random.default_rng(seed)
+    syms = d["symbol"].unique()
+    groups = {s: g for s, g in d.groupby("symbol")}
+    draws = []
+    for _ in range(n):
+        g = pd.concat([groups[s] for s in rng.choice(syms, len(syms))])
+        if g["y"].nunique() == 2:
+            draws.append(auc(g["y"], g[a]) - auc(g["y"], g[b]))
+    lo, hi = np.percentile(draws, [2.5, 97.5])
+    return float(base), float(lo), float(hi)
+
+
+def report_variants(out_dir: Path) -> dict:
+    """Merton against naive distance to default, and distance to default against volatility
+    within the tagged groups (from the saved test panel)."""
+    from scipy.stats import spearmanr
+
+    from mdd.logit import auc
+    from mdd.sample import FINANCIALS
+
+    pan = pd.read_parquet(PANEL)
+    p, ev, ne, controls, fund = sample_frame()
+    d = pan[pan["scored"]].dropna(subset=["dd_merton", "dd_naive", "vol"]).copy()
+    d["r_merton"], d["r_naive"], d["r_vol"] = -d["dd_merton"], -d["dd_naive"], d["vol"]
+    rho = float(spearmanr(d["dd_merton"], d["dd_naive"]).statistic)
+    mn = _auc_diff(d, "r_merton", "r_naive")
+    mv = _auc_diff(d, "r_merton", "r_vol")
+    win = (ne["first_day"] >= "2019-03-01") & (ne["first_day"] <= "2020-03-31")
+    covid = set(ne.loc[win, "symbol"])
+    adani = {"ADANIENSOL", "ADANIGREEN", "ATGL"}
+    other = set(ne["symbol"]) - covid - adani
+    groups = {}
+    sets = (("other collapses", other), ("COVID-window", covid), ("Adani 2022", adani))
+    for name, ev_set in sets:
+        g = d[d["symbol"].isin(ev_set | set(controls))]
+        groups[name] = {"events": int(g["y"].sum()), "dd": auc(g["y"], g["r_merton"]),
+                        "vol": auc(g["y"], g["r_vol"])}
+    lenders = sorted(set(ev["symbol"]) & FINANCIALS)
+    fig, ax = plt.subplots(figsize=(10, 4.4))
+    x = np.arange(len(groups))
+    ax.bar(x - 0.18, [v["dd"] for v in groups.values()], 0.34, color=plots.SERIES[1],
+           label="distance to default")
+    ax.bar(x + 0.18, [v["vol"] for v in groups.values()], 0.34, color=plots.SERIES[0],
+           label="share volatility")
+    ax.axhline(0.5, color=plots.MUTED, lw=1)
+    ax.set_xticks(x, [f"{k}\n({v['events']} collapse months)" for k, v in groups.items()])
+    ax.set_ylim(0.3, 1.0)
+    ax.set_ylabel("AUC against the control companies")
+    ax.set_title("By kind of collapse: neither signal wins everywhere", loc="left")
+    ax.legend(frameon=False, loc="upper right")
+    ax.grid(axis="x", visible=False)
+    plots.save(fig, out_dir, "variants")
+    res = {"spearman": rho, "merton_minus_naive": mn, "merton_minus_vol": mv, "groups": groups,
+           "lenders": lenders}
+    DATA.mkdir(parents=True, exist_ok=True)
+    (DATA / "variants.json").write_text(json.dumps(res, indent=1))
+    out = {"rank correlation, Merton vs naive distance": f"{rho:.3f}",
+           "AUC Merton − naive (95% company bootstrap)":
+               f"{mn[0]:+.3f} ({mn[1]:+.3f} to {mn[2]:+.3f})",
+           "AUC Merton − volatility (95% company bootstrap)":
+               f"{mv[0]:+.3f} ({mv[1]:+.3f} to {mv[2]:+.3f})"}
+    for k, v in groups.items():
+        out[f"{k}: collapse months; AUC distance / volatility"] = (
+            f"{v['events']}; {v['dd']:.3f} / {v['vol']:.3f}")
+    out["lenders among the 48 collapses (left out)"] = f"{len(lenders)}: {' '.join(lenders)}"
+    return out
+
+
 REPORTS = {"model": report_model, "sample": report_sample, "test": report_test, "lead": report_lead,
+           "variants": report_variants,
            "testview": report_testview}

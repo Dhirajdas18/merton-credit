@@ -1,0 +1,47 @@
+{
+ "spearman": 0.9403223661470949,
+ "merton_minus_naive": [
+  0.015827120597934452,
+  -0.02764406289986844,
+  0.05842943648016704
+ ],
+ "merton_minus_vol": [
+  -0.01980516105866903,
+  -0.1332699510868566,
+  0.07241807534372605
+ ],
+ "groups": {
+  "other collapses": {
+   "events": 119,
+   "dd": 0.7498265509907667,
+   "vol": 0.7641514939309056
+  },
+  "COVID-window": {
+   "events": 22,
+   "dd": 0.6018522018522019,
+   "vol": 0.5227934227934228
+  },
+  "Adani 2022": {
+   "events": 24,
+   "dd": 0.7160631613756614,
+   "vol": 0.8810350529100529
+  }
+ },
+ "lenders": [
+  "ALBK",
+  "DCBBANK",
+  "DHANI",
+  "DHFL",
+  "EDELWEISS",
+  "INDIANB",
+  "INDUSINDBK",
+  "PEL",
+  "PNBHOUSING",
+  "RBLBANK",
+  "RELCAPITAL",
+  "REPCOHOME",
+  "SAMMAANCAP",
+  "SREINFRA",
+  "YESBANK"
+ ]
+}
