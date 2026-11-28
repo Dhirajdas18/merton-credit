@@ -18,9 +18,9 @@ def asof(table: pd.DataFrame, symbol: str, dates) -> pd.DataFrame:
     """The latest row of `symbol` already available on each date (NaN when none, or when it is more
     than 18 months past its availability date)."""
     t = table[table["symbol"] == symbol].copy()
-    t["avail"] = t["fy_end"].map(availability)
+    t["avail"] = t["fy_end"].map(availability).astype("datetime64[ns]")
     t = t.sort_values("avail")
-    d = pd.DataFrame({"date": pd.to_datetime(pd.Index(dates))})
+    d = pd.DataFrame({"date": pd.to_datetime(pd.Index(dates)).astype("datetime64[ns]")})
     m = pd.merge_asof(d.sort_values("date"), t, left_on="date", right_on="avail",
                       direction="backward")
     stale = m["date"] > m["avail"] + MAX_CARRY

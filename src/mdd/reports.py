@@ -96,4 +96,103 @@ def report_model(out_dir: Path) -> dict:
     }
 
 
-REPORTS = {"model": report_model}
+FUNDAMENTALS = Path("data/fundamentals.csv")  # local, never committed
+# Market values the companies printed in their own annual reports (report file, line), for the
+# input check: our close x shares must match them.
+PRINTED_MCAP = [
+    ("ABREL", "2024-03-31", 18207.0, "FY2024"), ("ATGL", "2019-03-31", 14115.0, "FY2019"),
+    ("DWARKESH", "2020-03-31", 312.0, "FY2020"), ("JINDALSTEL", "2016-03-31", 5512.29, "FY2016"),
+    ("JPASSOCIAT", "2016-03-31", 1872.99, "FY2016"), ("MPHASIS", "2020-03-31", 12400.0, "FY2020"),
+    ("MPHASIS", "2019-03-31", 18500.0, "FY2020"), ("HEGAM", "2016-03-31", 559.0, "FY2016"),
+]
+
+
+def sample_frame():
+    """The rule-based sample from the lake (prices only) and the local debt table."""
+    from mdd.data import panel
+    from mdd.sample import FINANCIALS, draw_controls, events
+
+    p = panel(["date", "symbol", "close", "adj_close", "in_uni"])
+    p = p[p["symbol"].isin(set(p.loc[p["in_uni"].astype(bool), "symbol"]))]
+    ev = events(p)
+    ne = ev[~ev["symbol"].isin(FINANCIALS)]
+    controls = draw_controls(p, ev, len(ne))
+    fund = pd.read_csv(FUNDAMENTALS, parse_dates=["fy_end"])
+    return p, ev, ne, controls, fund
+
+
+def report_sample(out_dir: Path) -> dict:
+    """The sample, the debt table's coverage and the input checks. No distance to default is
+    computed here (it is pre-registered first)."""
+    from mdd.inputs import asof
+
+    p, ev, ne, controls, fund = sample_frame()
+    syms = list(ne["symbol"]) + controls
+    inu = p[p["in_uni"].astype(bool) & p["symbol"].isin(syms)]
+    me = inu[inu["date"] == inu.groupby(inu["date"].dt.to_period("M"))["date"].transform("max")]
+    months = covered = 0
+    for s, g in me.groupby("symbol"):
+        a = asof(fund, s, g["date"].sort_values())
+        months += len(g)
+        covered += int(a["borrowings_cr"].notna().sum())
+    gaps = []
+    for s, sym, v, _ in PRINTED_MCAP:
+        g = p[p["symbol"] == s].set_index("date").sort_index().loc[:sym]
+        r = fund[(fund["symbol"] == s) & (fund["fy_end"] == pd.Timestamp(sym))]
+        gaps.append(float(g["close"].iloc[-1] * r["shares"].iloc[0] / 1e7 / v - 1))
+    covid = ne[(ne["first_day"] >= "2019-03-01") & (ne["first_day"] <= "2020-03-31")]
+    adani = ne[ne["symbol"].isin(["ADANIENSOL", "ADANIGREEN", "ATGL"])]
+    res = {"events_all": len(ev), "events_nonfin": len(ne), "controls": len(controls),
+           "universe": int(p["symbol"].nunique()), "company_dates": len(fund),
+           "reports": len(fund.groupby(["symbol", "report"])),
+           "months": months, "covered": covered, "mcap_max_gap": max(abs(x) for x in gaps),
+           "covid": len(covid), "adani": len(adani), "basis_consolidated":
+           float((fund["basis"].str.lower().str.startswith("consol")).mean())}
+    DATA.mkdir(parents=True, exist_ok=True)
+    (DATA / "sample.json").write_text(json.dumps(res, indent=1))
+    return {
+        "universe stocks, events (≥75% fall within 252 days while in the universe), non-financial":
+            f"{res['universe']}, {res['events_all']}, {res['events_nonfin']}",
+        "controls (seeded draw, matched on first year in the universe)": f"{res['controls']}",
+        "event firms tagged: falls running into March 2020; Adani 2022":
+            f"{res['covid']}; {res['adani']}",
+        "company balance-sheet dates in the debt table; share consolidated":
+            f"{res['company_dates']}; {res['basis_consolidated']:.0%}",
+        "in-universe month-ends with point-in-time debt and shares": (
+            f"{covered:,} of {months:,} ({covered / months:.1%})"),
+        "market value vs figures printed in 8 annual reports: largest gap":
+            f"{res['mcap_max_gap']:.1%}",
+    } | sample_chart(out_dir, ne, me, fund)
+
+
+def sample_chart(out_dir: Path, ne: pd.DataFrame, me: pd.DataFrame, fund: pd.DataFrame) -> dict:
+    """When the collapses started, and how much of each year's sample has debt data."""
+    from mdd.inputs import asof
+
+    years = range(2014, 2026)
+    starts = ne["first_day"].dt.year.value_counts().reindex(years, fill_value=0)
+    cov = {}
+    for y in years:
+        g = me[me["date"].dt.year == y]
+        n = ok = 0
+        for s, h in g.groupby("symbol"):
+            a = asof(fund, s, h["date"].sort_values())
+            n, ok = n + len(h), ok + int(a["borrowings_cr"].notna().sum())
+        cov[y] = ok / n if n else float("nan")
+    fig, (a, b) = plt.subplots(1, 2, figsize=(12, 4.2))
+    a.bar(list(years), starts.values, color=plots.SERIES[1], width=0.7)
+    a.set_title("Collapses by the year the fall began", loc="left")
+    a.set_ylabel("Non-financial companies")
+    b.bar(list(years), [100 * cov[y] for y in years], color=plots.SERIES[0], width=0.7)
+    b.set_ylim(0, 100)
+    b.set_title("Sample months with debt and share data", loc="left")
+    b.set_ylabel("Share of company-months (%)")
+    for ax in (a, b):
+        ax.grid(axis="x", visible=False)
+    fig.subplots_adjust(wspace=0.25)
+    plots.save(fig, out_dir, "sample")
+    return {"collapses starting 2017-2019": f"{int(starts.loc[2017:2019].sum())} of {len(ne)}",
+            "lowest yearly coverage": f"{min(cov.values()):.1%}"}
+
+
+REPORTS = {"model": report_model, "sample": report_sample}
