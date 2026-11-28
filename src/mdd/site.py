@@ -23,7 +23,27 @@ REPO = "https://github.com/Dhirajdas18/merton-credit"
 def lab_section(d: dict) -> str:
     m = d["model"]
     lab = LAB.replace("$mcz", f"{m['mc_max_z']:.1f}")
-    return lab + test_html(d["test"]) + lead_html(d["lead"]) + variants_html(d["variants"])
+    return (lab + test_html(d["test"]) + lead_html(d["lead"]) + variants_html(d["variants"])
+            + filter_html(d["filter"]))
+
+
+def filter_html(f: dict) -> str:
+    """The momentum book with and without a filter."""
+    rows = "".join(
+        f"<tr><th scope=\"row\">{k.split(' (the')[0]}</th><td>{v['cagr']:+.1%}</td>"
+        f"<td>{v['vol']:.1%}</td><td>{v['worst_month']:+.1%}</td><td>{v['max_dd']:+.1%}</td></tr>"
+        for k, v in f["stats"].items())
+    return f"""
+<h3 id="filter">A crash filter on a momentum book</h3>
+<p class="note">How to read it: each month the 20 strongest of the 66 sample companies by 12-1
+momentum, held for a month ({f['first'][:7]} to {f['last'][:7]}), with no filter and with names
+dropped by a filter. Half the 66 were chosen because they collapsed, so this is not a real
+portfolio, only a way to see what each filter removes. Filters marked [added] were not set in
+advance; both drop about 10% of the healthy companies’ months.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Crash filter">
+<table class="data"><thead><tr><th scope="col">Book</th><th scope="col">A year</th>
+<th scope="col">Volatility</th><th scope="col">Worst month</th><th scope="col">Worst fall</th>
+</tr></thead><tbody>{rows}</tbody></table></div>"""
 
 
 def variants_html(v: dict) -> str:

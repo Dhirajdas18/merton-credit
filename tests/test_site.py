@@ -15,14 +15,15 @@ def _html():
     return build_html({"model": json.loads(Path("docs/data/model.json").read_text()),
          "test": json.loads(Path("docs/data/test.json").read_text()),
          "lead": json.loads(Path("docs/data/lead.json").read_text()),
-         "variants": json.loads(Path("docs/data/variants.json").read_text())})
+         "variants": json.loads(Path("docs/data/variants.json").read_text()),
+         "filter": json.loads(Path("docs/data/filter.json").read_text())})
 
 
 def test_site_builds():
     html = _html()
     assert "Credit lab" in html and "Distance to default calculator" in html
     assert "warn earlier than prices" in html and "Warnings before the fall" in html
-    assert "By kind of collapse" in html
+    assert "By kind of collapse" in html and "A crash filter" in html
     assert ("quant" + "-lab") not in html.lower() and "$mcz" not in html
 
 

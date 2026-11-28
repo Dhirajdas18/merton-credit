@@ -17,7 +17,7 @@ company's share value, share volatility and debt and get its distance to default
 - [x] The once-only test: does distance to default add warning beyond price signals?
 - [x] Lead time and false alarms
 - [x] Merton against the naive version; lenders; COVID and Adani cases
-- [ ] A crash filter on a momentum book
+- [x] A crash filter on a momentum book
 - [ ] What to use
 
 ## Findings
@@ -124,11 +124,28 @@ From the test's monthly rows. Differences in AUC come with 95% ranges from resam
   Home, Sammaan Capital, Srei, Yes Bank). Their debt is mostly deposits and funding they lend on, so the
   Merton default point means something different; no debt figures were collected for them.
 
+### 6. As a crash filter, distance to default costs return without cutting the worst losses
+
+<a href="docs/img/filter.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/filter.png"><img src="docs/img/filter.gif" alt="Growth of one rupee in a momentum book of the 66 sample companies, 2014 to 2025, with no filter (about 8 times), the same with the pre-set filter, and lower lines when dropping names with distance to default below 4.07 or volatility above 46%" width="720"></picture></a>
+
+Each month-end the book holds the 20 sample companies with the strongest 12-1 momentum, equal weight, for a
+month (February 2014 to October 2025; a stock that stops trading earns its return to its last close). Half of
+the 66 were chosen because they collapsed, so this is not a real portfolio, only a way to see what a filter
+removes. The pre-set filter drops names with distance to default below 1.5; two filters added after finding 4
+drop names below the level that 10% of control months reach, for distance to default and for volatility.
+
+- **The pre-set filter does nothing.** It drops 33 of 3,580 company-months; the book returns +19.7% a year
+  against +19.8% without it, with the same worst month (−20.7%) and worst fall (−43.7%).
+- **A tighter filter costs return.** Dropping distance below 4.07 lowers the return to +16.2% a year and
+  volatility to 20.3%, but the worst month gets worse (−24.3%) and the worst fall barely moves (−42.5%).
+- **Volatility does the same job.** Dropping volatility above 46%: +17.5% a year, 20.0% volatility, worst
+  month −23.2%, worst fall −44.2%.
+
 ## Quick start
 
 ```bash
 uv sync
-MDD_LAKE_DIR=/path/to/lake uv run mdd report sample   # topics: model, sample, testview, lead, variants
+MDD_LAKE_DIR=/path/to/lake uv run mdd report sample   # topics: model, sample, testview, lead, variants, filter
 uv run python scripts/build_site.py  # site/index.html from docs/data
 uv run pytest
 ```

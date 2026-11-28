@@ -462,6 +462,87 @@ def report_variants(out_dir: Path) -> dict:
     return out
 
 
+TOP_N = 20
+
+
+def book_returns(pan: pd.DataFrame, px: pd.DataFrame, exclude=None) -> pd.Series:
+    """Monthly returns of an equal-weight book of the TOP_N names by 12-1 momentum at each month-end
+    (among the panel's names that month), held to the next month-end. A name that stops trading
+    earns its return to its last close. `exclude(row) -> bool` drops names before ranking."""
+    months = sorted(pan["date"].unique())
+    out = {}
+    for t0, t1 in zip(months[:-1], months[1:], strict=True):
+        g = pan[(pan["date"] == t0)].dropna(subset=["mom"])
+        if exclude is not None:
+            g = g[~g.apply(exclude, axis=1)]
+        names = g.nlargest(TOP_N, "mom")["symbol"]
+        rets = []
+        for s in names:
+            c = px[s].dropna()
+            a, b = c.loc[:t0], c.loc[:t1]
+            if len(a) and len(b):
+                rets.append(b.iloc[-1] / a.iloc[-1] - 1)
+        if rets:
+            out[pd.Timestamp(t1)] = float(np.mean(rets))
+    return pd.Series(out)
+
+
+def book_stats(r: pd.Series) -> dict:
+    growth = (1 + r).cumprod()
+    years = (r.index[-1] - r.index[0]).days / 365.25 + 1 / 12
+    return {"cagr": float(growth.iloc[-1] ** (1 / years) - 1),
+            "vol": float(r.std() * np.sqrt(12)), "worst_month": float(r.min()),
+            "max_dd": float((growth / growth.cummax() - 1).min())}
+
+
+def report_filter(out_dir: Path) -> dict:
+    """The pre-registered crash filter on a momentum book of the 66 sample companies (descriptive:
+    half of them were chosen because they collapsed)."""
+    pan = pd.read_parquet(PANEL).dropna(subset=["dd_merton", "vol", "mom"])
+    pan = pan[pan["date"] <= pd.Timestamp("2025-10-31")]
+    p, ev, ne, controls, fund = sample_frame()
+    px = p[p["symbol"].isin(pan["symbol"].unique())].pivot(index="date", columns="symbol",
+                                                            values="adj_close")
+    ctl = pan[pan["symbol"].isin(controls)]
+    q_dd, q_vol = float(ctl["dd_merton"].quantile(0.1)), float(ctl["vol"].quantile(0.9))
+    books = {
+        "no filter (the pre-set filter's line lies on it)": book_returns(pan, px),
+        f"drop DD < {ALARM} (pre-set)": book_returns(pan, px, lambda r: r["dd_merton"] < ALARM),
+        f"drop DD < {q_dd:.2f} [added]": book_returns(pan, px, lambda r: r["dd_merton"] < q_dd),
+        f"drop volatility > {q_vol:.0%} [added]": book_returns(pan, px, lambda r: r["vol"] > q_vol),
+    }
+    excl = {"pre": int((pan["dd_merton"] < ALARM).sum()),
+            "q_dd": int((pan["dd_merton"] < q_dd).sum()),
+            "q_vol": int((pan["vol"] > q_vol).sum()), "rows": len(pan)}
+    fig, ax = plt.subplots(figsize=(10, 4.6))
+    for j, (k, r) in enumerate(books.items()):
+        g = (1 + r).cumprod()
+        ax.plot(g.index, g.values, color=plots.SERIES[j], lw=2, label=k)
+    ax.set_yscale("log")
+    ax.set_yticks([1, 2, 3, 4, 6, 8], ["1", "2", "3", "4", "6", "8"])
+    ax.minorticks_off()
+    ax.set_ylabel("Growth of ₹1 (log scale)")
+    ax.set_title("Momentum book of the 66 sample companies, with and without a filter", loc="left")
+    ax.legend(frameon=False, loc="upper left")
+    ax.grid(axis="x", visible=False)
+    plots.save(fig, out_dir, "filter")
+    stats = {k: book_stats(r) for k, r in books.items()}
+    first = min(r.index.min() for r in books.values())
+    last = max(r.index.max() for r in books.values())
+    res = {"stats": stats, "excluded_rows": excl, "first": str(first.date()),
+           "last": str(last.date())}
+    DATA.mkdir(parents=True, exist_ok=True)
+    (DATA / "filter.json").write_text(json.dumps(res, indent=1))
+    out = {"period; company-months; rows dropped by DD<1.5 / DD<q10 / vol>q90": (
+        f"{res['first']} to {res['last']}; {excl['rows']:,}; {excl['pre']} / {excl['q_dd']} / "
+        f"{excl['q_vol']}")}
+    for k, v in stats.items():
+        out[f"{k}: a year / volatility / worst month / max drawdown"] = (
+            f"{v['cagr']:+.1%} / {v['vol']:.1%} / {v['worst_month']:+.1%} / {v['max_dd']:+.1%}")
+    return out
+
+
 REPORTS = {"model": report_model, "sample": report_sample, "test": report_test, "lead": report_lead,
+           "filter": report_filter,
            "variants": report_variants,
            "testview": report_testview}
