@@ -13,7 +13,7 @@ company's share value, share volatility and debt and get its distance to default
 ## Features
 
 - [x] The Merton model and the naive distance to default from scratch, checked on made-up companies
-- [ ] The sample, debt from annual reports, and the pre-registered test
+- [x] The sample, debt from annual reports, and the pre-registered test
 - [ ] The once-only test: does distance to default add warning beyond price signals?
 - [ ] Lead time and false alarms
 - [ ] Merton against the naive version; lenders; COVID and Adani cases
@@ -42,11 +42,35 @@ distance skips the solving. Everything is checked on made-up companies where the
 - **The naive version is lower.** A company with shares worth 100, debt of 100 and 40% share volatility has
   a distance of 3.41 by the model and 2.62 by the naive formula.
 
+### 2. 33 collapses and 33 controls, with debt read from 413 annual reports
+
+<a href="docs/img/sample.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/sample.png"><img src="docs/img/sample.gif" alt="Left: number of non-financial collapses by the year the fall began, most in 2014 and 2017 to 2019 and three in 2022. Right: share of sample company-months with debt and share data, 95% or more in every year" width="720"></picture></a>
+
+The sample is set by rule, not by hindsight. Of 530 stocks ever in the universe (2014 to 26 Nov 2025), 48 fell
+75% or more within the following 252 trading days while in it; leaving out the financials sector (banks,
+NBFCs, insurers and the like, whose debt is the raw material of their business), 33 remain. 33 controls are
+drawn from the non-event, non-financial stocks with a fixed seed, matched on the year they entered the
+universe. NSE publishes no machine-readable debt figures before 2025, so each company's borrowings and share
+count were read from its own annual reports (consolidated where reported; non-current plus current
+borrowings plus current maturities), one report every other year with the comparative year beside it, every
+figure checked against the report text. A figure counts as known 60 days after its financial year ends (the
+SEBI deadline for annual results) and is used for at most 18 months.
+
+- **Coverage is near complete.** 3,595 of 3,652 in-universe company-months (98.4%) have point-in-time debt
+  and shares; the lowest year is 95.3%.
+- **The inputs check out.** Market value from lake prices × reported shares matches the market value 8
+  companies printed in their own reports to within 0.3%.
+- **The collapses cluster.** 21 of the 33 began in 2017-2019, and 7 ran into the March 2020 crash; 3 are
+  the Adani companies in 2022. Both groups are tagged and shown separately later.
+- **The test is fixed in advance.** Every choice (inputs, the price-signal baseline, the out-of-sample
+  scheme, the pass rule) is in [`runs/preregistration.md`](runs/preregistration.md), pushed before distance
+  to default was computed for any real company.
+
 ## Quick start
 
 ```bash
 uv sync
-uv run mdd report model              # topics: model
+MDD_LAKE_DIR=/path/to/lake uv run mdd report sample   # topics: model, sample
 uv run python scripts/build_site.py  # site/index.html from docs/data
 uv run pytest
 ```
@@ -60,6 +84,8 @@ Python.
 - `src/mdd/merton.py`: equity value and volatility, the two-equation and daily iterative solvers, distance to
   default, the naive distance, a Monte Carlo check.
 - `src/mdd/data.py`: the lake reader, filtered at read time to 26 Nov 2025.
+- `src/mdd/sample.py`: the rule-based events, the financials list, the seeded control draw.
+- `src/mdd/inputs.py`: point-in-time debt and shares (60-day lag, 18-month carry), split-safe market value.
 - `src/mdd/reports.py`, `plots.py`, `site.py`: report numbers and charts, chart style, the lab page.
 - Conventions: one-year horizon, 6.5% rate, volatility annualised by calendar time.
 - Data: NSE lake prices; debt from companies' annual reports (local only).
