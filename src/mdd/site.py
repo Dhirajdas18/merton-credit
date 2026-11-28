@@ -23,7 +23,28 @@ REPO = "https://github.com/Dhirajdas18/merton-credit"
 def lab_section(d: dict) -> str:
     m = d["model"]
     lab = LAB.replace("$mcz", f"{m['mc_max_z']:.1f}")
-    return lab + test_html(d["test"]) if "test" in d else lab
+    return lab + test_html(d["test"]) + lead_html(d["lead"])
+
+
+def lead_html(r: dict) -> str:
+    """Warnings and false alarms: the pre-registered level and a common false-alarm rate."""
+    rows = []
+    for k, name in (("dd", "Distance to default"), ("vol", "Share volatility"),
+                    ("drawdown", "Drawdown from the 1-year high")):
+        a, b = r[k], r["at10"][k]
+        rows.append(f"<tr><th scope=\"row\">{name}</th><td>{a['warned']} of {a['events']}</td>"
+                    f"<td>{b['warned']} of {b['events']}</td></tr>")
+    return f"""
+<h3 id="lead">Warnings before the fall</h3>
+<p class="note">How to read it: how many collapses had an alarm in the 12 months before their
+fall began. Middle column: the level fixed in advance (distance to default below 1.5; volatility
+and drawdown set to the same false-alarm rate, which here is zero). Right column, added after seeing
+that 1.5 never fires: each signal set so that 10% of the healthy companies’ months are false
+alarms.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Warnings before the fall">
+<table class="data"><thead><tr><th scope="col">Signal</th><th scope="col">Pre-set level</th>
+<th scope="col">At 10% false alarms</th></tr></thead>
+<tbody>{"".join(rows)}</tbody></table></div>"""
 
 
 def test_html(t: dict) -> str:

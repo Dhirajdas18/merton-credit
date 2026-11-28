@@ -295,5 +295,99 @@ def report_testview(out_dir: Path) -> dict:
     return {k: f"{v:.3f}" for k, v in t["auc"].items()}
 
 
-REPORTS = {"model": report_model, "sample": report_sample, "test": report_test,
+ALARM = 1.5  # pre-registered distance-to-default alarm level
+LOOKBACK = 12  # months before a fall begins in which an alarm counts as a warning
+
+
+def alarm_stats(pan: pd.DataFrame, starts: pd.Series, controls: list[str], col: str, thr: float,
+                low_is_risky: bool = True) -> dict:
+    """Warnings (an alarm within the 12 months before each fall began), median lead in months, and
+    the share of control company-months in alarm."""
+    on = pan[col] < thr if low_is_risky else pan[col] > thr
+    hit, leads, evaluable = 0, [], 0
+    for s, start in starts.items():
+        g = pan[(pan["symbol"] == s) & (pan["date"] < start)
+                & (pan["date"] >= start - pd.DateOffset(months=LOOKBACK))]
+        if len(g) < 6:  # fewer than 6 month-ends of inputs before the fall: cannot be judged
+            continue
+        evaluable += 1
+        a = g[on.loc[g.index]]
+        if len(a):
+            hit += 1
+            leads.append((start - a["date"].min()).days / 30.44)
+    ctl = pan["symbol"].isin(controls)
+    return {"warned": hit, "events": evaluable,
+            "median_lead": float(np.median(leads)) if leads else float("nan"),
+            "false_alarm": float(on[ctl].mean())}
+
+
+def report_lead(out_dir: Path) -> dict:
+    """Lead time and false alarms of distance to default against volatility and drawdown alarms
+    set to the same false-alarm rate (from the saved test panel; nothing refitted)."""
+    pan = pd.read_parquet(PANEL)
+    p, ev, ne, controls, fund = sample_frame()
+    starts = ne.set_index("symbol")["first_day"]
+    pan = pan.dropna(subset=["dd_merton", "vol", "dd"]).reset_index(drop=True)
+    res = {"dd": alarm_stats(pan, starts, controls, "dd_merton", ALARM)}
+    fa = res["dd"]["false_alarm"]
+    ctl = pan[pan["symbol"].isin(controls)]
+    v_thr = float(ctl["vol"].quantile(1 - fa))
+    d_thr = float(ctl["dd"].quantile(fa))
+    res["vol"] = (alarm_stats(pan, starts, controls, "vol", v_thr, low_is_risky=False)
+                  | {"thr": v_thr})
+    res["drawdown"] = alarm_stats(pan, starts, controls, "dd", d_thr) | {"thr": d_thr}
+    # median paths around the fall, months -24..+12
+    rel = []
+    for s, start in starts.items():
+        g = pan[pan["symbol"] == s]
+        m = ((g["date"].dt.year - start.year) * 12 + g["date"].dt.month - start.month)
+        rel.append(pd.DataFrame({"m": m, "dd": g["dd_merton"].to_numpy()}))
+    rel = pd.concat(rel)
+    path = rel[(rel.m >= -24) & (rel.m <= 12)].groupby("m")["dd"].agg(["median", "count"])
+    ctl_med = float(ctl["dd_merton"].median())
+    fig, ax = plt.subplots(figsize=(10, 4.4))
+    ax.plot(path.index, path["median"], color=plots.SERIES[1], lw=2)
+    plots.label_line_end(ax, path.index[-1], path["median"].iloc[-1], "collapse firms (median)",
+                         plots.SERIES[1])
+    ax.axhline(ctl_med, color=plots.SERIES[0], lw=2)
+    ax.text(-24, ctl_med + 0.15, "control firms (median, all months)", color=plots.SERIES[0])
+    ax.axhline(ALARM, color=plots.MUTED, lw=1, ls="--")
+    ax.text(-24, ALARM + 0.1, "alarm level 1.5", color=plots.TEXT_2, fontsize=10)
+    ax.axvline(0, color=plots.MUTED, lw=1)
+    ax.set_xlabel("Months from the start of the fall")
+    ax.set_ylabel("Distance to default")
+    ax.set_title("Collapse firms sit lower all along; distance drops after the fall starts",
+                 loc="left")
+    ax.grid(axis="x", visible=False)
+    fig.subplots_adjust(right=0.8)
+    plots.save(fig, out_dir, "lead")
+    # Added after seeing that 1.5 never fires (not pre-registered): each signal's alarm set where
+    # 10% of control company-months are in alarm
+    q = {"dd_merton": float(ctl["dd_merton"].quantile(0.1))}
+    res["at10"] = {
+        "dd": alarm_stats(pan, starts, controls, "dd_merton", q["dd_merton"]),
+        "vol": alarm_stats(pan, starts, controls, "vol", float(ctl["vol"].quantile(0.9)), False),
+        "drawdown": alarm_stats(pan, starts, controls, "dd", float(ctl["dd"].quantile(0.1)))}
+    res["path"] = {int(k): float(v) for k, v in path["median"].items()}
+    res["control_median"] = ctl_med
+    DATA.mkdir(parents=True, exist_ok=True)
+    (DATA / "lead.json").write_text(json.dumps(res, indent=1))
+    out = {}
+    for k, name in (("dd", f"distance to default below {ALARM}"),
+                    ("vol", f"volatility above {res['vol']['thr']:.0%}"),
+                    ("drawdown", f"drawdown beyond {res['drawdown']['thr']:.0%}")):
+        r = res[k]
+        out[f"{name}: warned (12 months before), median lead (months), control months in alarm"] = (
+            f"{r['warned']} of {r['events']}, {r['median_lead']:.1f}, {r['false_alarm']:.1%}")
+    for k, name in (("dd", "distance to default"), ("vol", "volatility"), ("drawdown", "drawdown")):
+        r = res["at10"][k]
+        out[f"[added] alarm at 10% control false alarms - {name}: warned, median lead"] = (
+            f"{r['warned']} of {r['events']}, {r['median_lead']:.1f}")
+    out["median distance to default: 12 / 6 / 0 months before the fall; controls"] = (
+        f"{res['path'].get(-12, float('nan')):.2f} / {res['path'].get(-6, float('nan')):.2f} / "
+        f"{res['path'].get(0, float('nan')):.2f}; {ctl_med:.2f}")
+    return out
+
+
+REPORTS = {"model": report_model, "sample": report_sample, "test": report_test, "lead": report_lead,
            "testview": report_testview}

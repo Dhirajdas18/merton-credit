@@ -15,7 +15,7 @@ company's share value, share volatility and debt and get its distance to default
 - [x] The Merton model and the naive distance to default from scratch, checked on made-up companies
 - [x] The sample, debt from annual reports, and the pre-registered test
 - [x] The once-only test: does distance to default add warning beyond price signals?
-- [ ] Lead time and false alarms
+- [x] Lead time and false alarms
 - [ ] Merton against the naive version; lenders; COVID and Adani cases
 - [ ] A crash filter on a momentum book
 - [ ] What to use
@@ -88,11 +88,30 @@ the label is a fall of 75% or more within the next 252 trading days.
 - **Many companies have almost no debt.** In 918 of the 3,652 company-months, borrowings were below 1% of
   market value, so distance to default there measures share volatility alone.
 
+### 4. Collapse firms looked risky all along, but no earlier by distance to default than by price
+
+<a href="docs/img/lead.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/lead.png"><img src="docs/img/lead.gif" alt="Median distance to default of collapse firms from 24 months before to 12 months after the fall began: about 4 to 5 before, dropping to under 3 after; control firms' median is 9.7; the pre-set alarm level of 1.5 is never reached" width="720"></picture></a>
+
+From the test's monthly rows (nothing refitted), the pre-registered alarm is distance to default below 1.5;
+a collapse counts as warned if that happened in the 12 months before its fall began. Collapses with fewer than
+6 month-ends of inputs before the fall (mostly those that began in 2014, before a year of returns existed)
+cannot be judged, leaving 19. Volatility and drawdown alarms are set to the same false-alarm rate among the
+control companies.
+
+- **The pre-set alarm never fires.** No collapse dropped below 1.5 in the year before its fall, and no
+  control month did either; the volatility and drawdown alarms at that rate warned of 1 and 2 of 19.
+- **Collapse firms sat lower all along.** Their median distance to default was 4.31 a year before the fall,
+  5.25 six months before and 4.44 when it began, against 9.70 for the controls' months; it dropped only once
+  the fall was under way.
+- **At a common false-alarm rate, distance to default is no better.** Setting each signal so that 10% of
+  control months are false alarms (added after seeing that 1.5 never fires): distance to default warned of
+  8 of 19 collapses, volatility 10 and drawdown 10, with median leads of 11.5, 11.4 and 8.3 months.
+
 ## Quick start
 
 ```bash
 uv sync
-MDD_LAKE_DIR=/path/to/lake uv run mdd report sample   # topics: model, sample, testview
+MDD_LAKE_DIR=/path/to/lake uv run mdd report sample   # topics: model, sample, testview, lead
 uv run python scripts/build_site.py  # site/index.html from docs/data
 uv run pytest
 ```
