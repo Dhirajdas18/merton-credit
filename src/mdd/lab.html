@@ -1,0 +1,59 @@
+<h3 id="calculator">Distance to default calculator</h3>
+<p class="note">How to read it: enter the market value of a company’s shares, how much they swing in a year,
+and its debt. The model works out what the whole company is worth, how much that value swings, and how many
+standard deviations it sits above the debt one year out. Under about 2 is close; the chance shown assumes the
+company’s value grows at 6.5% a year.</p>
+<form class="calc" id="m-form" onsubmit="return false">
+  <label>Market value of shares (₹ crore) <input id="m-e" type="number" step="any" min="0.01" value="10000" required></label>
+  <label>Share volatility (% a year) <input id="m-se" type="number" step="any" min="1" max="300" value="40" required></label>
+  <label>Debt (₹ crore) <input id="m-d" type="number" step="any" min="0.01" value="10000" required></label>
+  <label>Rate (% a year) <input id="m-r" type="number" step="any" min="0" max="30" value="6.5" required></label>
+</form>
+<dl class="stat-grid" aria-live="polite">
+  <div><dt>Company value</dt><dd id="m-v">–</dd></div>
+  <div><dt>Value volatility</dt><dd id="m-sv">–</dd></div>
+  <div><dt>Distance to default</dt><dd id="m-dd">–</dd></div>
+  <div><dt>Chance of default in a year</dt><dd id="m-pd">–</dd></div>
+</dl>
+<p class="note" id="m-status"></p>
+<script id="mdd-math">
+// Merton point solver, the same equations as mdd.merton (T = 1 year).
+(() => {
+  const erf = (x) => { const s = Math.sign(x); x = Math.abs(x); let sum = x, term = x, n = 0;
+    if (x > 3) { return s * (1 - Math.exp(-x * x) / (x * Math.sqrt(Math.PI)) * (1 - 1 / (2 * x * x) + 3 / (4 * x ** 4) - 15 / (8 * x ** 6))); }
+    while (Math.abs(term) > 1e-17 * Math.abs(sum)) { n++; term *= -x * x / n; sum += term / (2 * n + 1); }
+    return s * 2 / Math.sqrt(Math.PI) * sum; };
+  const N = (x) => 0.5 * (1 + erf(x / Math.SQRT2));
+  function eq(V, D, sV, r) { const d1 = (Math.log(V / D) + (r + sV * sV / 2)) / sV, d2 = d1 - sV;
+    return { E: V * N(d1) - D * Math.exp(-r) * N(d2), Nd1: N(d1) }; }
+  function invert(E, D, sV, r) { let lo = E, hi = E + 1.5 * D + 1e-9;
+    for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (eq(m, D, sV, r).E > E) hi = m; else lo = m; }
+    return (lo + hi) / 2; }
+  window.mddSolve = (E, sE, D, r) => {
+    let sV = sE * E / (E + D), V = E + D;
+    for (let i = 0; i < 500; i++) { V = invert(E, D, sV, r); const n = sE * E / (eq(V, D, sV, r).Nd1 * V);
+      if (Math.abs(n - sV) < 1e-13) { sV = n; break; } sV = n; }
+    V = invert(E, D, sV, r);
+    const dd = (Math.log(V / D) + (r - sV * sV / 2)) / sV;
+    return { V, sV, dd, pd: N(-dd) };
+  };
+})();
+</script>
+<script>
+(() => {
+  const el = (id) => document.getElementById(id), ids = ["e", "se", "d", "r"];
+  const fmt = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
+  function run() {
+    if (!ids.every((i) => el("m-" + i).checkValidity())) { el("m-status").textContent = "Check the inputs."; return; }
+    const [E, sE, D, r] = ids.map((i) => parseFloat(el("m-" + i).value));
+    const o = window.mddSolve(E, sE / 100, D, r / 100);
+    el("m-v").textContent = "₹" + fmt.format(o.V) + " cr";
+    el("m-sv").textContent = (100 * o.sV).toFixed(1) + "%";
+    el("m-dd").textContent = o.dd.toFixed(2);
+    el("m-pd").textContent = o.pd < 0.0001 ? "under 0.01%" : (100 * o.pd).toFixed(2) + "%";
+    el("m-status").textContent = "";
+  }
+  for (const i of ids) el("m-" + i).addEventListener("input", run);
+  run();
+})();
+</script>
