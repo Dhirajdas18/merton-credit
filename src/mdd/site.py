@@ -1,6 +1,7 @@
 """The credit lab: one static page built from the committed derived data (docs/data)."""
 
 import datetime
+import json
 import re
 from pathlib import Path
 from string import Template
@@ -16,6 +17,7 @@ ICON = (
 )
 HERE = Path(__file__).parent
 LAB = (HERE / "lab.html").read_text(encoding="utf-8")
+CHARTS = (HERE / "charts.js").read_text(encoding="utf-8")
 PAGE = Template((HERE / "page.html").read_text(encoding="utf-8"))
 REPO = "https://github.com/Dhirajdas18/merton-credit"
 
@@ -24,7 +26,15 @@ def lab_section(d: dict) -> str:
     m = d["model"]
     lab = LAB.replace("$mcz", f"{m['mc_max_z']:.1f}")
     return (lab + test_html(d["test"]) + lead_html(d["lead"]) + variants_html(d["variants"])
-            + filter_html(d["filter"]) + VERDICT)
+            + filter_html(d["filter"]) + VERDICT + charts_js(d))
+
+
+def charts_js(d: dict) -> str:
+    """The results charts (charts.js), drawn in the browser from the saved numbers."""
+    data = {"auc": d["test"]["auc"], "path": d["lead"]["path"], "ctl": d["lead"]["control_median"],
+            "kinds": d["variants"]["groups"], "growth": d["filter"]["growth"]}
+    return ('<script id="mdd-charts" type="application/json">' + json.dumps(data) + "</script>\n"
+            "<script>\n" + CHARTS + "</script>")
 
 
 VERDICT = """
@@ -56,7 +66,9 @@ advance; both drop about 10% of the healthy companies’ months.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Crash filter">
 <table class="data"><thead><tr><th scope="col">Book</th><th scope="col">A year</th>
 <th scope="col">Volatility</th><th scope="col">Worst month</th><th scope="col">Worst fall</th>
-</tr></thead><tbody>{rows}</tbody></table></div>"""
+</tr></thead><tbody>{rows}</tbody></table></div>
+<div id="c-book" class="sim-chart" role="img"
+     aria-label="Growth of one rupee in the momentum book with and without filters"></div>"""
 
 
 def variants_html(v: dict) -> str:
@@ -74,7 +86,9 @@ default rank companies almost identically (rank correlation {v['spearman']:.2f})
 <div class="table-scroll" tabindex="0" role="region" aria-label="By kind of collapse">
 <table class="data"><thead><tr><th scope="col">Collapses</th><th scope="col">Collapse months</th>
 <th scope="col">Distance to default</th><th scope="col">Share volatility</th></tr></thead>
-<tbody>{rows}</tbody></table></div>"""
+<tbody>{rows}</tbody></table></div>
+<div id="c-kinds" class="sim-chart short" role="img"
+     aria-label="AUC of distance to default and volatility by kind of collapse"></div>"""
 
 
 def lead_html(r: dict) -> str:
@@ -95,7 +109,11 @@ alarms.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Warnings before the fall">
 <table class="data"><thead><tr><th scope="col">Signal</th><th scope="col">Pre-set level</th>
 <th scope="col">At 10% false alarms</th></tr></thead>
-<tbody>{"".join(rows)}</tbody></table></div>"""
+<tbody>{"".join(rows)}</tbody></table></div>
+<p class="note">Below: the median distance to default of collapse firms in the months around the
+start of their fall, against the control firms’ median and the pre-set alarm level.</p>
+<div id="c-path" class="sim-chart short" role="img"
+     aria-label="Median distance to default of collapse firms around the fall"></div>"""
 
 
 def test_html(t: dict) -> str:
@@ -118,7 +136,9 @@ more within a year). Lower forecast loss is better. The rule set in advance: bet
 <div class="table-scroll" tabindex="0" role="region" aria-label="Test results">
 <table class="data"><thead><tr><th scope="col">Version</th><th scope="col">Loss, prices only</th>
 <th scope="col">Loss, with distance</th><th scope="col">p</th></tr></thead>
-<tbody>{"".join(rows)}</tbody></table></div>"""
+<tbody>{"".join(rows)}</tbody></table></div>
+<div id="c-auc" class="sim-chart short" role="img"
+     aria-label="How well each signal alone ranks collapse months"></div>"""
 
 
 def method_section(_: dict) -> str:

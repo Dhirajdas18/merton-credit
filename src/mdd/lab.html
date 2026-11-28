@@ -16,6 +16,7 @@ company’s value grows at 6.5% a year.</p>
   <div><dt>Chance of default in a year</dt><dd id="m-pd">–</dd></div>
 </dl>
 <p class="note" id="m-status"></p>
+<div id="m-chart" class="sim-chart short" role="img" aria-label="Distance to default against debt for the entered market value and share volatility"></div>
 <script id="mdd-math">
 // Merton point solver, the same equations as mdd.merton (T = 1 year).
 (() => {
@@ -52,8 +53,22 @@ company’s value grows at 6.5% a year.</p>
     el("m-dd").textContent = o.dd.toFixed(2);
     el("m-pd").textContent = o.pd < 0.0001 ? "under 0.01%" : (100 * o.pd).toFixed(2) + "%";
     el("m-status").textContent = "";
+    const xs = Array.from({ length: 41 }, (_, i) => Math.exp(Math.log(0.05) + i * (Math.log(5) - Math.log(0.05)) / 40));
+    const ys = xs.map((x) => window.mddSolve(E, sE / 100, E * x, r / 100).dd);
+    const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+    Plotly.react("m-chart", [
+      { x: xs, y: ys, mode: "lines", line: { color: css("--accent"), width: 2 }, name: "distance to default",
+        hovertemplate: "debt %{x:.2f}× market value: %{y:.2f}<extra></extra>" },
+      { x: [D / E], y: [o.dd], mode: "markers", marker: { color: css("--accent-2"), size: 11 }, name: "your inputs",
+        hovertemplate: "your company: %{y:.2f}<extra></extra>" }],
+      { margin: { l: 48, r: 16, t: 8, b: 44 }, paper_bgcolor: css("--surface"), plot_bgcolor: css("--surface"),
+        font: { color: css("--text-2"), size: 12 }, showlegend: false,
+        xaxis: { title: "Debt as a multiple of market value (log scale)", type: "log", gridcolor: css("--grid") },
+        yaxis: { title: "Distance to default", gridcolor: css("--grid"), rangemode: "tozero" } },
+      { displaylogo: false, responsive: true });
   }
   for (const i of ids) el("m-" + i).addEventListener("input", run);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", run);
   run();
 })();
 </script>

@@ -496,7 +496,7 @@ def book_stats(r: pd.Series) -> dict:
 
 
 def report_filter(out_dir: Path) -> dict:
-    """The pre-registered crash filter on a momentum book of the 66 sample companies (descriptive:
+    """The pre-registered crash filter on a momentum book of the sample companies (descriptive:
     half of them were chosen because they collapsed)."""
     pan = pd.read_parquet(PANEL).dropna(subset=["dd_merton", "vol", "mom"])
     pan = pan[pan["date"] <= pd.Timestamp("2025-10-31")]
@@ -530,7 +530,10 @@ def report_filter(out_dir: Path) -> dict:
     first = min(r.index.min() for r in books.values())
     last = max(r.index.max() for r in books.values())
     res = {"stats": stats, "excluded_rows": excl, "first": str(first.date()),
-           "last": str(last.date())}
+           "last": str(last.date()),
+           "growth": {k.split(" (the")[0]: {"d": [x.strftime("%Y-%m") for x in r.index],
+                                            "g": [round(v, 4) for v in (1 + r).cumprod()]}
+                      for k, r in books.items()}}
     DATA.mkdir(parents=True, exist_ok=True)
     (DATA / "filter.json").write_text(json.dumps(res, indent=1))
     out = {"period; company-months; rows dropped by DD<1.5 / DD<q10 / vol>q90": (
