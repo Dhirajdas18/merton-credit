@@ -42,7 +42,7 @@ distance skips the solving. Everything is checked on made-up companies where the
 - **The naive version is lower.** A company with shares worth 100, debt of 100 and 40% share volatility has
   a distance of 3.41 by the model and 2.62 by the naive formula.
 
-### 2. 33 collapses and 33 controls, with debt read from 413 annual reports
+### 2. 33 collapses and 33 controls, with debt read from 401 annual reports
 
 <a href="docs/img/sample.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/sample.png"><img src="docs/img/sample.gif" alt="Left: number of non-financial collapses by the year the fall began, most in 2014 and 2017 to 2019 and three in 2022. Right: share of sample company-months with debt and share data, 95% or more in every year" width="720"></picture></a>
 
@@ -65,6 +65,12 @@ SEBI deadline for annual results) and is used for at most 18 months.
 - **The test is fixed in advance.** Every choice (inputs, the price-signal baseline, the out-of-sample
   scheme, the pass rule) is in [`runs/preregistration.md`](runs/preregistration.md), pushed before distance
   to default was computed for any real company.
+- **Caveats on the debt table.** 314 of the 738 balance-sheet dates come from the next year's report (the
+  comparative column), so a later restatement can show through; 28 rows note one, mostly the switch to Ind AS.
+  Reviewers left out three items the pre-registered definition would include: debt of businesses held for sale
+  (Jaiprakash, 2021-24), term loans from others (CG Power, 2019-20) and optionally convertible debentures
+  outside borrowings (Future Retail, 2016-17). Market value uses the dividend-adjusted price between reports,
+  a drift of a few percent at most.
 
 ### 3. Distance to default adds nothing beyond price signals
 
@@ -94,12 +100,12 @@ the label is a fall of 75% or more within the next 252 trading days.
 
 From the test's monthly rows (nothing refitted), the pre-registered alarm is distance to default below 1.5;
 a collapse counts as warned if that happened in the 12 months before its fall began. Collapses with fewer than
-6 month-ends of inputs before the fall (mostly those that began in 2014, before a year of returns existed)
-cannot be judged, leaving 19. Volatility and drawdown alarms are set to the same false-alarm rate among the
+6 month-ends of inputs before the fall cannot be judged (those that began before a year of returns existed,
+and five with gaps in their debt or price data), leaving 19. Volatility and drawdown alarms are set to the same false-alarm rate among the
 control companies.
 
-- **The pre-set alarm never fires.** No collapse dropped below 1.5 in the year before its fall, and no
-  control month did either; the volatility and drawdown alarms at that rate warned of 1 and 2 of 19.
+- **The pre-set alarm almost never fires.** No collapse dropped below 1.5 in the year before its fall, and
+  one control month did (0.05% of them); the volatility and drawdown alarms at that rate warned of 1 and 2 of 19.
 - **Collapse firms sat lower all along.** Their median distance to default was 4.31 a year before the fall,
   5.25 six months before and 4.44 when it began, against 9.70 for the controls' months; it dropped only once
   the fall was under way.
@@ -126,11 +132,12 @@ From the test's monthly rows. Differences in AUC come with 95% ranges from resam
 
 ### 6. As a crash filter, distance to default costs return without cutting the worst losses
 
-<a href="docs/img/filter.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/filter.png"><img src="docs/img/filter.gif" alt="Growth of one rupee in a momentum book of the 66 sample companies, 2014 to 2025, with no filter and the same with the pre-set filter, and lower lines when dropping names with distance to default below 4.07 or volatility above 46%" width="720"></picture></a>
+<a href="docs/img/filter.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/filter.png"><img src="docs/img/filter.gif" alt="Growth of one rupee in a momentum book of the 65 sample companies with data, 2014 to 2025, with no filter and the same with the pre-set filter, and lower lines when dropping names with distance to default below 4.07 or volatility above 46%" width="720"></picture></a>
 
-Each month-end the book holds the 20 sample companies with the strongest 12-1 momentum, equal weight, for a
+Each month-end the book holds the 20 sample companies (65 with data; Punj Lloyd was never in the universe at
+a month-end) with the strongest 12-1 momentum, equal weight, for a
 month (February 2014 to October 2025; a stock that stops trading earns its return to its last close). Half of
-the 66 were chosen because they collapsed, so this is not a real portfolio, only a way to see what a filter
+them were chosen because they collapsed, so this is not a real portfolio, only a way to see what a filter
 removes. The pre-set filter drops names with distance to default below 1.5; two filters added after finding 4
 drop names below the level that 10% of control months reach, for distance to default and for volatility.
 

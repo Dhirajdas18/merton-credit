@@ -156,8 +156,8 @@ def report_sample(out_dir: Path) -> dict:
         "controls (seeded draw, matched on first year in the universe)": f"{res['controls']}",
         "event firms tagged: falls running into March 2020; Adani 2022":
             f"{res['covid']}; {res['adani']}",
-        "company balance-sheet dates in the debt table; share consolidated":
-            f"{res['company_dates']}; {res['basis_consolidated']:.0%}",
+        "annual reports the debt table draws on; company balance-sheet dates; share consolidated":
+            f"{res['reports']}; {res['company_dates']}; {res['basis_consolidated']:.0%}",
         "in-universe month-ends with point-in-time debt and shares": (
             f"{covered:,} of {months:,} ({covered / months:.1%})"),
         "market value vs figures printed in 8 annual reports: largest gap":
@@ -522,7 +522,7 @@ def report_filter(out_dir: Path) -> dict:
     ax.set_yticks([1, 2, 3, 4, 6, 8], ["1", "2", "3", "4", "6", "8"])
     ax.minorticks_off()
     ax.set_ylabel("Growth of ₹1 (log scale)")
-    ax.set_title("Momentum book of the 66 sample companies, with and without a filter", loc="left")
+    ax.set_title("Momentum book of the sample companies, with and without a filter", loc="left")
     ax.legend(frameon=False, loc="upper left")
     ax.grid(axis="x", visible=False)
     plots.save(fig, out_dir, "filter")

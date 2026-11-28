@@ -48,9 +48,9 @@ def filter_html(f: dict) -> str:
         for k, v in f["stats"].items())
     return f"""
 <h3 id="filter">A crash filter on a momentum book</h3>
-<p class="note">How to read it: each month the 20 strongest of the 66 sample companies by 12-1
+<p class="note">How to read it: each month the 20 strongest of the 65 sample companies by 12-1
 momentum, held for a month ({f['first'][:7]} to {f['last'][:7]}), with no filter and with names
-dropped by a filter. Half the 66 were chosen because they collapsed, so this is not a real
+dropped by a filter. Half of them were chosen because they collapsed, so this is not a real
 portfolio, only a way to see what each filter removes. Filters marked [added] were not set in
 advance; both drop about 10% of the healthy companies’ months.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Crash filter">

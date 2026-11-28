@@ -60,3 +60,11 @@ noted here.
   month is scored on the closes it had; otherwise a month is scored only when 252 trading days follow.
   Without this, suspended or delisted collapses would silently drop out.
 - **Weighted version (beside):** the weight multiplies both the fit and the scored loss.
+
+## Note after the run (final review, 2026-11-29)
+- The test ran on 65 companies: Punj Lloyd (a control) was in the universe on 8 days in June 2014 and at no
+  month-end, so it has no rows.
+- Disclosed in the README: 314 of 738 debt dates come from the next year's comparative column (restatements
+  can show through); three reviewer exclusions outside the D definition (held-for-sale debt, Jaiprakash
+  2021-24; term loans from others, CG Power 2019-20; OCDs outside borrowings, Future Retail 2016-17);
+  dividend-adjusted price drift in market value. None changes the result (any leak would favour DD).
