@@ -24,7 +24,20 @@ def lab_section(d: dict) -> str:
     m = d["model"]
     lab = LAB.replace("$mcz", f"{m['mc_max_z']:.1f}")
     return (lab + test_html(d["test"]) + lead_html(d["lead"]) + variants_html(d["variants"])
-            + filter_html(d["filter"]))
+            + filter_html(d["filter"]) + VERDICT)
+
+
+VERDICT = """
+<h3 id="verdict">What to use</h3>
+<ul class="plain">
+<li>To spot NSE companies heading for a collapse: share volatility and the fall from the 1-year high
+do as well as distance to default, from prices alone and without any debt data.</li>
+<li>Distance to default does rank risk (the calculator above shows why: more debt and jumpier shares
+mean less room), but it flagged risky kinds of firms for years rather than warning of the fall.</li>
+<li>If a distance number is wanted anyway, the simple (naive) formula ranks companies the same way
+as the full model.</li>
+<li>Banks and lenders need a different measure; deposits are not the debt Merton had in mind.</li>
+</ul>"""
 
 
 def filter_html(f: dict) -> str:

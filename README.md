@@ -18,7 +18,7 @@ company's share value, share volatility and debt and get its distance to default
 - [x] Lead time and false alarms
 - [x] Merton against the naive version; lenders; COVID and Adani cases
 - [x] A crash filter on a momentum book
-- [ ] What to use
+- [x] What to use
 
 ## Findings
 
@@ -141,11 +141,28 @@ drop names below the level that 10% of control months reach, for distance to def
 - **Volatility does the same job.** Dropping volatility above 46%: +17.5% a year, 20.0% volatility, worst
   month −23.2%, worst fall −44.2%.
 
+### 7. What to use: price signals, not distance to default
+
+<a href="docs/img/verdict.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/verdict.png"><img src="docs/img/verdict.gif" alt="Left: AUC alone for ranking collapse months, Merton distance 0.673, share volatility 0.692, drawdown 0.650. Right: collapses warned of 19 at a 10% false-alarm rate, distance 8, volatility 10, drawdown 10" width="720"></picture></a>
+
+The saved results of findings 3 to 6 side by side (`mdd report verdict` reads them and recomputes nothing).
+
+- **To flag a coming collapse, use the price.** The pre-registered test failed (forecast loss 0.1919 with
+  price signals only, 0.1929 with distance to default added, p 0.784). Alone, distance to default ranks
+  collapse months at AUC 0.673 against 0.692 for volatility and 0.650 for drawdown.
+- **As a warning, it is no earlier.** At a 10% false-alarm rate it warned of 8 of 19 collapses; volatility
+  and drawdown warned of 10 each.
+- **As a filter, it costs return.** Dropping names below the 10% level takes a momentum book of the sample
+  from +19.8% to +16.2% a year, and the worst month from −20.7% to −24.3%.
+- **What the model is good for here.** Seeing how debt and share volatility combine into one distance
+  (the calculator); in 918 of the 3,652 sample company-months debt was under 1% of market value, where the
+  distance is little more than share volatility.
+
 ## Quick start
 
 ```bash
 uv sync
-MDD_LAKE_DIR=/path/to/lake uv run mdd report sample   # topics: model, sample, testview, lead, variants, filter
+MDD_LAKE_DIR=/path/to/lake uv run mdd report sample   # topics: model, sample, testview, lead, variants, filter, verdict
 uv run python scripts/build_site.py  # site/index.html from docs/data
 uv run pytest
 ```

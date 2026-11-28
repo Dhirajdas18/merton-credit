@@ -24,6 +24,7 @@ def test_site_builds():
     assert "Credit lab" in html and "Distance to default calculator" in html
     assert "warn earlier than prices" in html and "Warnings before the fall" in html
     assert "By kind of collapse" in html and "A crash filter" in html
+    assert "What to use" in html
     assert ("quant" + "-lab") not in html.lower() and "$mcz" not in html
 
 

@@ -542,7 +542,44 @@ def report_filter(out_dir: Path) -> dict:
     return out
 
 
+def report_verdict(out_dir: Path) -> dict:
+    """What to use: the saved results of findings 3-6 side by side (recomputes nothing)."""
+    t = json.loads((DATA / "test.json").read_text())
+    ld = json.loads((DATA / "lead.json").read_text())
+    f = json.loads((DATA / "filter.json").read_text())
+    fig, (a, b) = plt.subplots(1, 2, figsize=(12, 4.4))
+    sig = [("Merton distance", "dd_merton", "dd"), ("Share volatility", "vol", "vol"),
+           ("Drawdown", "dd", "drawdown")]
+    cols = [plots.SERIES[1], plots.SERIES[0], plots.SERIES[2]]
+    a.bar([s[0] for s in sig], [t["auc"][s[1]] for s in sig], color=cols, width=0.6)
+    a.set_ylim(0.5, 0.75)
+    a.set_ylabel("AUC alone (0.5 = coin flip)")
+    a.set_title("Ranking collapse months", loc="left")
+    b.bar([s[0] for s in sig], [ld["at10"][s[2]]["warned"] for s in sig], color=cols, width=0.6)
+    b.set_ylabel(f"Collapses warned (of {ld['at10']['dd']['events']})")
+    b.set_title("Warnings at 10% false alarms", loc="left")
+    for ax in (a, b):
+        ax.grid(axis="x", visible=False)
+    fig.subplots_adjust(wspace=0.28)
+    plots.save(fig, out_dir, "verdict")
+    m = t["main"]
+    st = f["stats"]
+    base = next(v for k, v in st.items() if k.startswith("no filter"))
+    tight = next(v for k, v in st.items() if k.startswith("drop DD <") and "pre-set" not in k)
+    return {"pre-registered test: log loss prices → + distance, p":
+                f"{m['loss_base']:.4f} → {m['loss_dd']:.4f}, {m['p']:.3f} "
+                f"({'pass' if m['pass'] else 'fail'})",
+            "AUC alone: distance / volatility / drawdown":
+                f"{t['auc']['dd_merton']:.3f} / {t['auc']['vol']:.3f} / {t['auc']['dd']:.3f}",
+            "warned at 10% false alarms: distance / volatility / drawdown": " / ".join(
+                str(ld["at10"][k]["warned"]) for k in ("dd", "vol", "drawdown")),
+            "filter: a year and worst month, none vs distance < 10% level":
+                f"{base['cagr']:+.1%}, {base['worst_month']:+.1%} vs {tight['cagr']:+.1%}, "
+                f"{tight['worst_month']:+.1%}"}
+
+
 REPORTS = {"model": report_model, "sample": report_sample, "test": report_test, "lead": report_lead,
+           "verdict": report_verdict,
            "filter": report_filter,
            "variants": report_variants,
            "testview": report_testview}
