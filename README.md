@@ -126,7 +126,7 @@ From the test's monthly rows. Differences in AUC come with 95% ranges from resam
 
 ### 6. As a crash filter, distance to default costs return without cutting the worst losses
 
-<a href="docs/img/filter.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/filter.png"><img src="docs/img/filter.gif" alt="Growth of one rupee in a momentum book of the 66 sample companies, 2014 to 2025, with no filter (about 8 times), the same with the pre-set filter, and lower lines when dropping names with distance to default below 4.07 or volatility above 46%" width="720"></picture></a>
+<a href="docs/img/filter.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/filter.png"><img src="docs/img/filter.gif" alt="Growth of one rupee in a momentum book of the 66 sample companies, 2014 to 2025, with no filter and the same with the pre-set filter, and lower lines when dropping names with distance to default below 4.07 or volatility above 46%" width="720"></picture></a>
 
 Each month-end the book holds the 20 sample companies with the strongest 12-1 momentum, equal weight, for a
 month (February 2014 to October 2025; a stock that stops trading earns its return to its last close). Half of
